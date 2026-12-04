@@ -94,10 +94,10 @@ class InvoiceSenderIT extends AbstractAppTest {
 
 		// Invoices that are part of the ZIP file and the status that we expect.
 		final var invoices = List.of(
-			new Invoice(Invoice.Status.NOT_SENT, "Faktura_00000001_to_9001011234.pdf"),
-			new Invoice(Invoice.Status.NOT_SENT, "Faktura_00000002_to_9101011234.pdf"),
-			new Invoice(Invoice.Status.NOT_SENT, "Faktura_00000003_to_9201011234.pdf"),
-			new Invoice(Invoice.Status.NOT_SENT, "Faktura_00000004_to_9301011234.pdf"));
+			new Invoice(Invoice.Status.NOT_SENT, "Faktura_00000001_to_100001.pdf"),
+			new Invoice(Invoice.Status.NOT_SENT, "Faktura_00000002_to_100002.pdf"),
+			new Invoice(Invoice.Status.NOT_SENT, "Faktura_00000003_to_100003.pdf"),
+			new Invoice(Invoice.Status.NOT_SENT, "Faktura_00000004_to_100004.pdf"));
 
 		// Asserts that the ZIP in the return folder contains the expected entries
 		try (final var outFile = new SmbFile(RAINDANCE_RETURN_DIR.formatted(smbContainerPort, inputFile), cifsContext)) {
@@ -129,10 +129,10 @@ class InvoiceSenderIT extends AbstractAppTest {
 
 		// Invoices that are part of the ZIP file and the status that we expect.
 		final var invoices = List.of(
-			new Invoice(Invoice.Status.SENT, "Faktura_00000001_to_202107142388.pdf"),
-			new Invoice(Invoice.Status.SENT, "Faktura_00000002_to_202108022399.pdf"),
-			new Invoice(Invoice.Status.SENT, "Faktura_00000003_to_202108132388.pdf"),
-			new Invoice(Invoice.Status.NOT_SENT, "Faktura_00000004_to_20323217.pdf"));
+			new Invoice(Invoice.Status.SENT, "Faktura_00000001_to_200001.pdf"),
+			new Invoice(Invoice.Status.SENT, "Faktura_00000002_to_200002.pdf"),
+			new Invoice(Invoice.Status.SENT, "Faktura_00000003_to_200003.pdf"),
+			new Invoice(Invoice.Status.NOT_SENT, "Faktura_00000004_to_200004.pdf"));
 
 		// Asserts that the ZIP in the return folder contains the expected entries
 		try (final var outFile = new SmbFile(RAINDANCE_RETURN_DIR.formatted(smbContainerPort, inputFile), cifsContext)) {
@@ -164,8 +164,8 @@ class InvoiceSenderIT extends AbstractAppTest {
 
 		// Invoices that are part of the ZIP file and the status that we expect.
 		final var invoices = List.of(
-			new Invoice(Invoice.Status.SENT, "Faktura_00000001_to_202107142388.pdf"),
-			new Invoice(Invoice.Status.SENT, "Faktura_00000002_to_202108022399.pdf"));
+			new Invoice(Invoice.Status.SENT, "Faktura_00000001_to_300001.pdf"),
+			new Invoice(Invoice.Status.SENT, "Faktura_00000002_to_300002.pdf"));
 
 		// Asserts that the ZIP in the return folder contains the expected entries
 		try (final var outFile = new SmbFile(RAINDANCE_RETURN_DIR.formatted(smbContainerPort, inputFile), cifsContext)) {
@@ -209,8 +209,8 @@ class InvoiceSenderIT extends AbstractAppTest {
 		try (final var rootFile = new SmbFile(RAINDANCE_INCOMING_DIR.formatted(smbContainerPort, inputFile), cifsContext)) {
 			// Invoices that are part of the ZIP file and should be there
 			final var expectedInvoiceEntries = List.of(
-				"Faktura_00000001_to_2107142388.pdf",
-				"Faktura_00000002_to_2108022399.pdf");
+				"Faktura_00000001_to_400001.pdf",
+				"Faktura_00000002_to_400002.pdf");
 
 			assertOriginalFile(rootFile, expectedInvoiceEntries);
 		}

@@ -35,7 +35,6 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.IGNORED;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.IN_PROGRESS;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.METADATA_INCOMPLETE;
-import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.RECIPIENT_LEGAL_ID_FOUND;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.RECIPIENT_LEGAL_ID_NOT_FOUND_OR_INVALID;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.RECIPIENT_PARTY_ID_FOUND;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.RECIPIENT_PARTY_ID_NOT_FOUND;
@@ -50,7 +49,6 @@ import static se.sundsvall.invoicesender.service.model.ItemPredicate.RECIPIENT_H
 import static se.sundsvall.invoicesender.service.util.CronUtil.parseCronExpression;
 import static se.sundsvall.invoicesender.util.Constants.BATCH_FILE_SUFFIX;
 import static se.sundsvall.invoicesender.util.Constants.DISABLED_CRON;
-import static se.sundsvall.invoicesender.util.Constants.RECIPIENT_PATTERN;
 import static se.sundsvall.invoicesender.util.Constants.X_PATH_FILENAME_EXPRESSION;
 import static se.sundsvall.invoicesender.util.LegalIdUtil.isValidLegalId;
 
@@ -173,15 +171,6 @@ public class InvoiceProcessor {
 						continue;
 					}
 
-					// Extract recipient legal id:s if possible
-					extractInvoiceRecipientLegalId(item);
-					if (RECIPIENT_HAS_INVALID_LEGAL_ID.test(item)) {
-						// Stop processing item if it does not have a legal id.
-						LOG.info("Item has an invalid legal id - skipping item {}", item.getFilename());
-						dbIntegration.persistItem(item);
-						continue;
-					}
-
 					// Remove any items that have invalid recipient legal ids
 					validateLegalId(item);
 					if (RECIPIENT_HAS_INVALID_LEGAL_ID.test(item)) {
@@ -292,25 +281,6 @@ public class InvoiceProcessor {
 	}
 
 	/**
-	 * Extracts the recipient legal id from the invoice PDF filename and updates the invoice accordingly.
-	 *
-	 * @param item the item to extract the legal id from
-	 */
-	void extractInvoiceRecipientLegalId(final ItemEntity item) {
-		// Try to extract the recipient's legal id from the invoice PDF filename and update
-		// the invoice accordingly
-		final var matcher = RECIPIENT_PATTERN.matcher(item.getFilename());
-		if (matcher.matches()) {
-			LOG.info("Extracted recipient legal id for item {}", item.getFilename());
-			item.setStatus(RECIPIENT_LEGAL_ID_FOUND);
-			item.setRecipientLegalId(matcher.group(1));
-		} else {
-			LOG.info("Failed to extract recipient legal id for item {}", item.getFilename());
-			item.setStatus(RECIPIENT_LEGAL_ID_NOT_FOUND_OR_INVALID);
-		}
-	}
-
-	/**
 	 * Removes the item from the archive index XML file. The XML file is updated and written back to the local path.
 	 *
 	 * @param  item            the item to remove
@@ -328,8 +298,8 @@ public class InvoiceProcessor {
 	}
 
 	/**
-	 * Extracts metadata from the archive index for the given item. The metadata is extracted from the XML file and set on
-	 * the item.
+	 * Extracts metadata and the recipient legal id from the archive index for the given item. The legal id is not
+	 * required here; it is validated in a later step.
 	 *
 	 * @param item         the item to extract metadata for
 	 * @param archiveIndex the archive index XML file as a string
@@ -367,6 +337,7 @@ public class InvoiceProcessor {
 			.withAccountNumber(accountNumber)
 			.withPaymentReference(paymentReference)
 			.withTotalAmount(totalAmount));
+		item.setRecipientLegalId(XmlUtil.getChildNodeText(result, "personnummer"));
 	}
 
 	/**
