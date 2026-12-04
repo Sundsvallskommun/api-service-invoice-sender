@@ -25,7 +25,7 @@
 						{
 							"contentType": "application/pdf",
 							"content": "${json-unit.ignore}",
-							"filename": "Faktura_00000002_to_2108022399.pdf"
+							"filename": "Faktura_00000002_to_300002.pdf"
 						}
 					]
 				}

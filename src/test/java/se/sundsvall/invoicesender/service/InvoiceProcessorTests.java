@@ -53,7 +53,6 @@ import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.IGNORE
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.IN_PROGRESS;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.METADATA_INCOMPLETE;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.NOT_SENT;
-import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.RECIPIENT_LEGAL_ID_FOUND;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.RECIPIENT_LEGAL_ID_NOT_FOUND_OR_INVALID;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.RECIPIENT_PARTY_ID_FOUND;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.RECIPIENT_PARTY_ID_NOT_FOUND;
@@ -166,6 +165,7 @@ class InvoiceProcessorTests {
 			assertThat(metadata.getPaymentReference()).isEqualTo("5422503507");
 			assertThat(metadata.getTotalAmount()).isEqualTo("875.00");
 		});
+		assertThat(item.getRecipientLegalId()).isEqualTo("191212121212");
 		assertThat(item.getStatus()).isEqualTo(UNHANDLED);
 	}
 
@@ -200,18 +200,22 @@ class InvoiceProcessorTests {
 			assertThat(metadata.getPaymentReference()).isEqualTo("5422503804");
 			assertThat(metadata.getTotalAmount()).isEqualTo("1168.00");
 		});
+		assertThat(item.getRecipientLegalId()).isEmpty();
 		assertThat(item.getStatus()).isEqualTo(UNHANDLED);
 	}
 
 	@Test
 	void validateLegalId() {
-		final var item1 = createItemEntity(itemBeingModified -> itemBeingModified.setRecipientLegalId("9001011234"));
-		final var item2 = createItemEntity(itemBeingModified -> itemBeingModified.setRecipientLegalId("2104142399"));
+		final var item1 = createItemEntity(itemBeingModified -> itemBeingModified.setRecipientLegalId("199001011234"));
+		final var item2 = createItemEntity(itemBeingModified -> itemBeingModified.setRecipientLegalId("202104142399"));
+		final var item3 = createItemEntity(itemBeingModified -> itemBeingModified.setRecipientLegalId(""));
 
 		invoiceProcessor.validateLegalId(item1);
 		assertThat(item1.getStatus()).isEqualTo(RECIPIENT_LEGAL_ID_NOT_FOUND_OR_INVALID);
 		invoiceProcessor.validateLegalId(item2);
 		assertThat(item2.getStatus()).isEqualTo(UNHANDLED);
+		invoiceProcessor.validateLegalId(item3);
+		assertThat(item3.getStatus()).isEqualTo(RECIPIENT_LEGAL_ID_NOT_FOUND_OR_INVALID);
 	}
 
 	/**
@@ -299,25 +303,6 @@ class InvoiceProcessorTests {
 	}
 
 	@Test
-	void extractInvoiceRecipientLegalId_1() {
-		final var item = createItemEntity(itemBeingModified -> itemBeingModified.setFilename("Faktura_00000001_to_9001011234.pdf"));
-
-		invoiceProcessor.extractInvoiceRecipientLegalId(item);
-
-		assertThat(item.getRecipientLegalId()).isEqualTo("9001011234");
-		assertThat(item.getStatus()).isEqualTo(RECIPIENT_LEGAL_ID_FOUND);
-	}
-
-	@Test
-	void extractInvoiceRecipientLegalId_2() {
-		final var item = createItemEntity(itemBeingModified -> itemBeingModified.setFilename("Faktura_00000001_to_.pdf"));
-
-		invoiceProcessor.extractInvoiceRecipientLegalId(item);
-
-		assertThat(item.getStatus()).isEqualTo(RECIPIENT_LEGAL_ID_NOT_FOUND_OR_INVALID);
-	}
-
-	@Test
 	void updateAndPersistBatch() {
 		final var batch = createBatchEntity();
 		final var items = List.of(
@@ -352,7 +337,6 @@ class InvoiceProcessorTests {
 
 		verify(invoiceProcessorSpy).markItems(item, MUNICIPALITY_ID);
 		verify(invoiceProcessorSpy, never()).extractItemMetadata(any(), any());
-		verify(invoiceProcessorSpy, never()).extractInvoiceRecipientLegalId(any());
 		verify(invoiceProcessorSpy, never()).validateLegalId(any());
 		verify(invoiceProcessorSpy, never()).markProtectedIdentityItems(any(), eq(MUNICIPALITY_ID));
 		verify(invoiceProcessorSpy, never()).fetchInvoiceRecipientPartyIds(any(), any());
@@ -376,33 +360,6 @@ class InvoiceProcessorTests {
 
 		verify(invoiceProcessorSpy).markItems(item, MUNICIPALITY_ID);
 		verify(invoiceProcessorSpy).extractItemMetadata(item, "mocked-string");
-		verify(invoiceProcessorSpy, never()).extractInvoiceRecipientLegalId(any());
-		verify(invoiceProcessorSpy, never()).validateLegalId(any());
-		verify(invoiceProcessorSpy, never()).markProtectedIdentityItems(any(), eq(MUNICIPALITY_ID));
-		verify(invoiceProcessorSpy, never()).fetchInvoiceRecipientPartyIds(any(), any());
-		verify(invoiceProcessorSpy, never()).sendDigitalInvoices(any(), any(), any());
-		verify(dbIntegrationMock).persistItem(item);
-	}
-
-	/**
-	 * Test the scenario where the invoice fails the extractInvoiceRecipientLegalId check
-	 */
-	@Test
-	void run_3() throws IOException {
-		final var item = createItemEntity(itemBeingModified -> itemBeingModified.setFilename("Faktura_00000001_to_9001011234.pdf"));
-		final var invoiceProcessorSpy = spy(invoiceProcessor);
-
-		runMethodCommonStubs(item, invoiceProcessorSpy);
-
-		doAnswer(updateItem(INVOICE, IN_PROGRESS)).when(invoiceProcessorSpy).markItems(item, MUNICIPALITY_ID);
-		doAnswer(doNotUpdate()).when(invoiceProcessorSpy).extractItemMetadata(item, "mocked-string");
-		doAnswer(updateItem(RECIPIENT_LEGAL_ID_NOT_FOUND_OR_INVALID)).when(invoiceProcessorSpy).extractInvoiceRecipientLegalId(item);
-
-		invoiceProcessorSpy.run(LocalDate.now(), MUNICIPALITY_ID, "BatchName");
-
-		verify(invoiceProcessorSpy).markItems(item, MUNICIPALITY_ID);
-		verify(invoiceProcessorSpy).extractItemMetadata(item, "mocked-string");
-		verify(invoiceProcessorSpy).extractInvoiceRecipientLegalId(item);
 		verify(invoiceProcessorSpy, never()).validateLegalId(any());
 		verify(invoiceProcessorSpy, never()).markProtectedIdentityItems(any(), eq(MUNICIPALITY_ID));
 		verify(invoiceProcessorSpy, never()).fetchInvoiceRecipientPartyIds(any(), any());
@@ -414,7 +371,7 @@ class InvoiceProcessorTests {
 	 * Test the scenario where the invoice fails the validateLegalId check
 	 */
 	@Test
-	void run_4() throws IOException {
+	void run_3() throws IOException {
 		final var item = createItemEntity(itemBeingModified -> itemBeingModified.setFilename("Faktura_00000001_to_9001011234.pdf"));
 		final var invoiceProcessorSpy = spy(invoiceProcessor);
 
@@ -422,14 +379,12 @@ class InvoiceProcessorTests {
 
 		doAnswer(updateItem(INVOICE, IN_PROGRESS)).when(invoiceProcessorSpy).markItems(item, MUNICIPALITY_ID);
 		doAnswer(doNotUpdate()).when(invoiceProcessorSpy).extractItemMetadata(item, "mocked-string");
-		doAnswer(updateItem(RECIPIENT_LEGAL_ID_FOUND)).when(invoiceProcessorSpy).extractInvoiceRecipientLegalId(item);
 		doAnswer(updateItem(RECIPIENT_LEGAL_ID_NOT_FOUND_OR_INVALID)).when(invoiceProcessorSpy).validateLegalId(item);
 
 		invoiceProcessorSpy.run(LocalDate.now(), MUNICIPALITY_ID, "BatchName");
 
 		verify(invoiceProcessorSpy).markItems(item, MUNICIPALITY_ID);
 		verify(invoiceProcessorSpy).extractItemMetadata(item, "mocked-string");
-		verify(invoiceProcessorSpy).extractInvoiceRecipientLegalId(item);
 		verify(invoiceProcessorSpy).validateLegalId(item);
 		verify(invoiceProcessorSpy, never()).markProtectedIdentityItems(any(), eq(MUNICIPALITY_ID));
 		verify(invoiceProcessorSpy, never()).fetchInvoiceRecipientPartyIds(any(), any());
@@ -441,7 +396,7 @@ class InvoiceProcessorTests {
 	 * Test the scenario where the invoice fails the markProtectedIdentityItems check
 	 */
 	@Test
-	void run_5() throws IOException {
+	void run_4() throws IOException {
 
 		final var item = createItemEntity(itemBeingModified -> itemBeingModified.setFilename("Faktura_00000001_to_9001011234.pdf"));
 		final var invoiceProcessorSpy = spy(invoiceProcessor);
@@ -449,7 +404,6 @@ class InvoiceProcessorTests {
 
 		doAnswer(updateItem(INVOICE, IN_PROGRESS)).when(invoiceProcessorSpy).markItems(item, MUNICIPALITY_ID);
 		doAnswer(doNotUpdate()).when(invoiceProcessorSpy).extractItemMetadata(item, "mocked-string");
-		doAnswer(updateItem(RECIPIENT_LEGAL_ID_FOUND)).when(invoiceProcessorSpy).extractInvoiceRecipientLegalId(item);
 		doAnswer(doNotUpdate()).when(invoiceProcessorSpy).validateLegalId(item);
 		doAnswer(updateItem(RECIPIENT_PARTY_ID_FOUND)).when(invoiceProcessorSpy).fetchInvoiceRecipientPartyIds(item, MUNICIPALITY_ID);
 		doAnswer(updateItem(RECIPIENT_LEGAL_ID_NOT_FOUND_OR_INVALID)).when(invoiceProcessorSpy).markProtectedIdentityItems(item, MUNICIPALITY_ID);
@@ -458,7 +412,6 @@ class InvoiceProcessorTests {
 
 		verify(invoiceProcessorSpy).markItems(item, MUNICIPALITY_ID);
 		verify(invoiceProcessorSpy).extractItemMetadata(item, "mocked-string");
-		verify(invoiceProcessorSpy).extractInvoiceRecipientLegalId(item);
 		verify(invoiceProcessorSpy).validateLegalId(item);
 		verify(invoiceProcessorSpy).fetchInvoiceRecipientPartyIds(any(), any());
 		verify(invoiceProcessorSpy).markProtectedIdentityItems(item, MUNICIPALITY_ID);
@@ -470,14 +423,13 @@ class InvoiceProcessorTests {
 	 * Test the scenario where the invoice fails the fetchInvoiceRecipientPartyIds check
 	 */
 	@Test
-	void run_6() throws IOException {
+	void run_5() throws IOException {
 		final var item = createItemEntity(itemBeingModified -> itemBeingModified.setFilename("Faktura_00000001_to_9001011234.pdf"));
 		final var invoiceProcessorSpy = spy(invoiceProcessor);
 		runMethodCommonStubs(item, invoiceProcessorSpy);
 
 		doAnswer(updateItem(INVOICE, IN_PROGRESS)).when(invoiceProcessorSpy).markItems(item, MUNICIPALITY_ID);
 		doAnswer(doNotUpdate()).when(invoiceProcessorSpy).extractItemMetadata(item, "mocked-string");
-		doAnswer(updateItem(RECIPIENT_LEGAL_ID_FOUND)).when(invoiceProcessorSpy).extractInvoiceRecipientLegalId(item);
 		doAnswer(doNotUpdate()).when(invoiceProcessorSpy).validateLegalId(item);
 		doAnswer(updateItem(RECIPIENT_PARTY_ID_NOT_FOUND)).when(invoiceProcessorSpy).fetchInvoiceRecipientPartyIds(item, MUNICIPALITY_ID);
 
@@ -485,7 +437,6 @@ class InvoiceProcessorTests {
 
 		verify(invoiceProcessorSpy).markItems(item, MUNICIPALITY_ID);
 		verify(invoiceProcessorSpy).extractItemMetadata(item, "mocked-string");
-		verify(invoiceProcessorSpy).extractInvoiceRecipientLegalId(item);
 		verify(invoiceProcessorSpy).validateLegalId(item);
 		verify(invoiceProcessorSpy).fetchInvoiceRecipientPartyIds(item, MUNICIPALITY_ID);
 		verify(invoiceProcessorSpy, never()).markProtectedIdentityItems(item, MUNICIPALITY_ID);
@@ -497,14 +448,13 @@ class InvoiceProcessorTests {
 	 * Test the scenario where the invoice fails the sendDigitalInvoices check
 	 */
 	@Test
-	void run_7() throws IOException {
+	void run_6() throws IOException {
 		final var item = createItemEntity(itemBeingModified -> itemBeingModified.setFilename("Faktura_00000001_to_9001011234.pdf"));
 		final var invoiceProcessorSpy = spy(invoiceProcessor);
 		runMethodCommonStubs(item, invoiceProcessorSpy);
 
 		doAnswer(updateItem(INVOICE, IN_PROGRESS)).when(invoiceProcessorSpy).markItems(item, MUNICIPALITY_ID);
 		doAnswer(doNotUpdate()).when(invoiceProcessorSpy).extractItemMetadata(item, "mocked-string");
-		doAnswer(updateItem(RECIPIENT_LEGAL_ID_FOUND)).when(invoiceProcessorSpy).extractInvoiceRecipientLegalId(item);
 		doAnswer(doNotUpdate()).when(invoiceProcessorSpy).validateLegalId(item);
 		doAnswer(doNotUpdate()).when(invoiceProcessorSpy).markProtectedIdentityItems(item, MUNICIPALITY_ID);
 		doAnswer(updateItem(RECIPIENT_PARTY_ID_FOUND)).when(invoiceProcessorSpy).fetchInvoiceRecipientPartyIds(item, MUNICIPALITY_ID);
@@ -514,7 +464,6 @@ class InvoiceProcessorTests {
 
 		verify(invoiceProcessorSpy).markItems(item, MUNICIPALITY_ID);
 		verify(invoiceProcessorSpy).extractItemMetadata(item, "mocked-string");
-		verify(invoiceProcessorSpy).extractInvoiceRecipientLegalId(item);
 		verify(invoiceProcessorSpy).validateLegalId(item);
 		verify(invoiceProcessorSpy).markProtectedIdentityItems(item, MUNICIPALITY_ID);
 		verify(invoiceProcessorSpy).fetchInvoiceRecipientPartyIds(item, MUNICIPALITY_ID);
