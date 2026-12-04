@@ -341,7 +341,7 @@ public class InvoiceProcessor {
 	}
 
 	/**
-	 * Validates that the legal id is 10 digits and also validates that the check digit is correct. If the validation fails,
+	 * Validates that the legal id is 12 digits and also validates that the check digit is correct. If the validation fails,
 	 * we set a status to indicate the failure.
 	 *
 	 * @param item the item to check

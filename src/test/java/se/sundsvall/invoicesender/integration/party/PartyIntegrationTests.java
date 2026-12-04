@@ -43,14 +43,14 @@ class PartyIntegrationTests {
 			assertThat(actualValue.partyId()).isEqualTo("somePartyId");
 		});
 
-		verify(mockPartyClient).getPartyId(any(String.class), eq(PartyType.PRIVATE), any(String.class));
+		verify(mockPartyClient).getPartyId(eq("2281"), eq(PartyType.PRIVATE), eq(givenLegalId));
 		verifyNoMoreInteractions(mockPartyClient);
 	}
 
 	static Stream<Arguments> getPartyIdArgumentProvider() {
 		return Stream.of(
-			Arguments.of("5505158888", "195505158888"),
-			Arguments.of("0405158888", "200405158888"));
+			Arguments.of("195505158888", "195505158888"),
+			Arguments.of("200405158888", "200405158888"));
 	}
 
 	@Test
@@ -58,7 +58,7 @@ class PartyIntegrationTests {
 		when(mockPartyClient.getPartyId(any(String.class), eq(PartyType.PRIVATE), any(String.class)))
 			.thenReturn(Optional.empty());
 
-		final var partyId = partyIntegration.getPartyId("5505158888", "2281");
+		final var partyId = partyIntegration.getPartyId("195505158888", "2281");
 
 		assertThat(partyId).isEmpty();
 
@@ -71,7 +71,7 @@ class PartyIntegrationTests {
 		when(mockPartyClient.getPartyId(any(String.class), eq(PartyType.PRIVATE), any(String.class)))
 			.thenThrow(new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR));
 
-		final var partyId = partyIntegration.getPartyId("5505158888", "2281");
+		final var partyId = partyIntegration.getPartyId("195505158888", "2281");
 
 		assertThat(partyId).isEmpty();
 

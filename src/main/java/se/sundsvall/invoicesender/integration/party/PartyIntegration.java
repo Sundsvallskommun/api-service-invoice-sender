@@ -6,7 +6,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import static generated.se.sundsvall.party.PartyType.PRIVATE;
-import static se.sundsvall.invoicesender.util.LegalIdUtil.guessLegalIdCenturyDigits;
 
 @Component
 public class PartyIntegration {
@@ -29,16 +28,10 @@ public class PartyIntegration {
 	 * @return                Optional of LegalIdAndPartyId which is a key-value pair of legal id and party id.
 	 */
 	public Optional<LegalIdAndPartyId> getPartyId(final String legalId, final String municipalityId) {
-		// Strip everything but digits from the legal id
-		var legalIdWithDigitsOnly = legalId.replaceAll("\\D", "");
-		String legalIdWithCentury = "";
-
 		try {
-			legalIdWithCentury = guessLegalIdCenturyDigits(legalIdWithDigitsOnly);
-			var finalLegalId = legalIdWithCentury;
-			return partyClient.getPartyId(municipalityId, PRIVATE, legalIdWithCentury).map(partyId -> new LegalIdAndPartyId(finalLegalId, partyId));
+			return partyClient.getPartyId(municipalityId, PRIVATE, legalId).map(partyId -> new LegalIdAndPartyId(legalId, partyId));
 		} catch (final Exception e) {
-			LOG.info("Unable to get party id for legal id: {} (calculated to {}), {}", legalIdWithDigitsOnly, legalIdWithCentury, e.getMessage());
+			LOG.info("Unable to get party id for legal id: {}, {}", legalId, e.getMessage());
 			return Optional.empty();
 		}
 	}

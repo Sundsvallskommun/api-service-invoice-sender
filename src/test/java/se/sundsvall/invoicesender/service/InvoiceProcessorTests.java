@@ -165,7 +165,7 @@ class InvoiceProcessorTests {
 			assertThat(metadata.getPaymentReference()).isEqualTo("5422503507");
 			assertThat(metadata.getTotalAmount()).isEqualTo("875.00");
 		});
-		assertThat(item.getRecipientLegalId()).isEqualTo("1912121212");
+		assertThat(item.getRecipientLegalId()).isEqualTo("191212121212");
 		assertThat(item.getStatus()).isEqualTo(UNHANDLED);
 	}
 
@@ -206,8 +206,8 @@ class InvoiceProcessorTests {
 
 	@Test
 	void validateLegalId() {
-		final var item1 = createItemEntity(itemBeingModified -> itemBeingModified.setRecipientLegalId("9001011234"));
-		final var item2 = createItemEntity(itemBeingModified -> itemBeingModified.setRecipientLegalId("2104142399"));
+		final var item1 = createItemEntity(itemBeingModified -> itemBeingModified.setRecipientLegalId("199001011234"));
+		final var item2 = createItemEntity(itemBeingModified -> itemBeingModified.setRecipientLegalId("202104142399"));
 		final var item3 = createItemEntity(itemBeingModified -> itemBeingModified.setRecipientLegalId(""));
 
 		invoiceProcessor.validateLegalId(item1);
