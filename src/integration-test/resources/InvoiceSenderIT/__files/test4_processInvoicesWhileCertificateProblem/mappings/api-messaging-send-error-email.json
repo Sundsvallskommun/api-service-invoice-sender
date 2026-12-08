@@ -13,7 +13,9 @@
 						"address": "noreply.error@something.com"
 					},
 					"attachments": [],
-					"headers": {}
+					"headers": {},
+					"recipients": [],
+					"cc": []
 				}
 			}
 		]
