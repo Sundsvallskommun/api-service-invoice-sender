@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.FileSystem;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +14,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -52,6 +56,7 @@ import static se.sundsvall.invoicesender.TestDataFactory.createItemEntity;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.IGNORED;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.IN_PROGRESS;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.METADATA_INCOMPLETE;
+import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.METADATA_INVALID;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.NOT_SENT;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.RECIPIENT_LEGAL_ID_NOT_FOUND_OR_INVALID;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.RECIPIENT_PARTY_ID_FOUND;
@@ -159,7 +164,7 @@ class InvoiceProcessorTests {
 		assertThat(item.getMetadata()).satisfies(metadata -> {
 			assertThat(metadata.getInvoiceNumber()).isEqualTo("54225035");
 			assertThat(metadata.getInvoiceDate()).isEqualTo("2025-09-15");
-			assertThat(metadata.getDueDate()).isEqualTo("2025-10-15");
+			assertThat(metadata.getDueDate()).isEqualTo("2099-10-15");
 			assertThat(metadata.isPayable()).isFalse();
 			assertThat(metadata.getAccountNumber()).isEqualTo("5989-2810");
 			assertThat(metadata.getPaymentReference()).isEqualTo("5422503507");
@@ -194,7 +199,7 @@ class InvoiceProcessorTests {
 		assertThat(item.getMetadata()).satisfies(metadata -> {
 			assertThat(metadata.getInvoiceNumber()).isEqualTo("54225038");
 			assertThat(metadata.getInvoiceDate()).isEqualTo("2025-09-15");
-			assertThat(metadata.getDueDate()).isEqualTo("2025-10-15");
+			assertThat(metadata.getDueDate()).isEqualTo("2099-10-15");
 			assertThat(metadata.isPayable()).isTrue();
 			assertThat(metadata.getAccountNumber()).isEqualTo("5989-2810");
 			assertThat(metadata.getPaymentReference()).isEqualTo("5422503804");
@@ -202,6 +207,54 @@ class InvoiceProcessorTests {
 		});
 		assertThat(item.getRecipientLegalId()).isEmpty();
 		assertThat(item.getStatus()).isEqualTo(UNHANDLED);
+	}
+
+	@Test
+	void extractItemMetadata_4(@Load("/files/ArchiveIndex.xml") final String xml) {
+		final var item = createItemEntity(itemBeingModified -> itemBeingModified.setFilename("Faktura_54225039_to_5502272684.pdf"));
+
+		invoiceProcessor.extractItemMetadata(item, xml);
+
+		assertThat(item.getStatus()).isEqualTo(METADATA_INVALID);
+	}
+
+	@Test
+	void isValidForDigitalInvoice_valid() {
+		final var tomorrow = LocalDate.now(ZoneId.of("Europe/Stockholm")).plusDays(1).toString();
+
+		assertThat(InvoiceProcessor.isValidForDigitalInvoice(tomorrow, "1.00", "1".repeat(25))).isTrue();
+	}
+
+	@ParameterizedTest
+	@ValueSource(longs = {
+		0, -1
+	})
+	void isValidForDigitalInvoice_dueDateNotInFuture(final long daysFromToday) {
+		final var dueDate = LocalDate.now(ZoneId.of("Europe/Stockholm")).plusDays(daysFromToday).toString();
+
+		assertThat(InvoiceProcessor.isValidForDigitalInvoice(dueDate, "100.00", "123")).isFalse();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+		"0.99", "0.00", "-920.00"
+	})
+	void isValidForDigitalInvoice_amountLessThanOne(final String amount) {
+		assertThat(InvoiceProcessor.isValidForDigitalInvoice("2099-12-31", amount, "123")).isFalse();
+	}
+
+	@Test
+	void isValidForDigitalInvoice_tooLongPaymentReference() {
+		assertThat(InvoiceProcessor.isValidForDigitalInvoice("2099-12-31", "100.00", "1".repeat(26))).isFalse();
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+		"not-a-date, 100.00",
+		"2099-12-31, not-an-amount"
+	})
+	void isValidForDigitalInvoice_malformedValues(final String dueDate, final String amount) {
+		assertThat(InvoiceProcessor.isValidForDigitalInvoice(dueDate, amount, "123")).isFalse();
 	}
 
 	@Test
