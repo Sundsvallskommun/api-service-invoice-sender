@@ -1,11 +1,13 @@
 package se.sundsvall.invoicesender.service;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +37,7 @@ import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.IGNORED;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.IN_PROGRESS;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.METADATA_INCOMPLETE;
+import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.METADATA_INVALID;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.RECIPIENT_LEGAL_ID_NOT_FOUND_OR_INVALID;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.RECIPIENT_PARTY_ID_FOUND;
 import static se.sundsvall.invoicesender.integration.db.entity.ItemStatus.RECIPIENT_PARTY_ID_NOT_FOUND;
@@ -56,6 +59,8 @@ import static se.sundsvall.invoicesender.util.LegalIdUtil.isValidLegalId;
 public class InvoiceProcessor {
 
 	private static final Logger LOG = LoggerFactory.getLogger(InvoiceProcessor.class);
+	private static final ZoneId DIGITAL_INVOICE_ZONE = ZoneId.of("Europe/Stockholm");
+	private static final int MAX_PAYMENT_REFERENCE_LENGTH = 25;
 	private static final String SLACK_ERROR_MESSAGE = "Fatal error occured when processing invoices. Error message: '%s'. Search ELK with log id %s for more information.";
 	private static final String ARCHIVE_INDEX = "ArchiveIndex.xml";
 	private static final String XML_DECLARATION = "<?xml version=\"1.0\" encoding=\"iso-8859-1\"?>";
@@ -328,6 +333,14 @@ public class InvoiceProcessor {
 			return;
 		}
 
+		// Check that the metadata meets the requirements for digital invoices. If not - mark it as invalid and
+		// bail out early, the invoice is then left in the batch and handled as a paper invoice
+		if (!isValidForDigitalInvoice(dueDate, totalAmount, paymentReference)) {
+			LOG.info("Metadata for item {} doesn't meet the requirements for digital invoices", item.getFilename());
+			item.setStatus(METADATA_INVALID);
+			return;
+		}
+
 		// Set the item metadata
 		item.setMetadata(new Metadata()
 			.withInvoiceNumber(invoiceNumber)
@@ -412,6 +425,38 @@ public class InvoiceProcessor {
 			.count());
 
 		dbIntegration.persistBatch(batchEntity);
+	}
+
+	/**
+	 * Checks that the metadata meets the requirements for digital invoices: the due date must be a future date, the
+	 * amount must be at least 1 and the payment reference can be at most 25 characters. Never throws, since an
+	 * exception would abort the whole batch.
+	 *
+	 * @param  dueDate          the due date
+	 * @param  totalAmount      the amount to pay
+	 * @param  paymentReference the payment reference (OCR)
+	 * @return                  true if the metadata is valid for a digital invoice, false otherwise
+	 */
+	static boolean isValidForDigitalInvoice(final String dueDate, final String totalAmount, final String paymentReference) {
+		return isFutureDate(dueDate)
+			&& isAmountAtLeastOne(totalAmount)
+			&& paymentReference.length() <= MAX_PAYMENT_REFERENCE_LENGTH;
+	}
+
+	private static boolean isFutureDate(final String date) {
+		try {
+			return LocalDate.parse(date).isAfter(LocalDate.now(DIGITAL_INVOICE_ZONE));
+		} catch (final DateTimeParseException _) {
+			return false;
+		}
+	}
+
+	private static boolean isAmountAtLeastOne(final String amount) {
+		try {
+			return new BigDecimal(amount).compareTo(BigDecimal.ONE) >= 0;
+		} catch (final NumberFormatException _) {
+			return false;
+		}
 	}
 
 }

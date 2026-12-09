@@ -7,6 +7,8 @@ public enum ItemStatus {
 	IGNORED,
 	/** Indicates that an invoice lacks required metadata */
 	METADATA_INCOMPLETE,
+	/** Indicates that an invoice has metadata that doesn't meet the requirements for digital invoices */
+	METADATA_INVALID,
 	/** Indicates that a valid legal id was found in the filename */
 	RECIPIENT_LEGAL_ID_FOUND,
 	/** Indicates that no valid legal id was found in the filename */

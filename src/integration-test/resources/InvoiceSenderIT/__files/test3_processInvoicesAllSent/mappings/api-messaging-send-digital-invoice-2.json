@@ -15,7 +15,7 @@
 					"payable": true,
 					"details": {
 						"amount": 1000.0,
-						"dueDate": "2024-03-03",
+						"dueDate": "2099-03-03",
 						"paymentReferenceType": "SE_OCR",
 						"paymentReference": "9001011234",
 						"accountType": "BANKGIRO",

@@ -156,6 +156,8 @@
 						</goals>
 						<configuration>
 							<inputSpec>${project.basedir}/src/main/resources/integrations/messaging-api.yml</inputSpec>
+							<!-- The messaging schema "Email" generates a class that clashes with @Email (jakarta.validation) in List<@Email String> -->
+							<modelNameMappings>Email=MessageEmailSender</modelNameMappings>
 							<configOptions>
 								<modelPackage>generated.se.sundsvall.messaging</modelPackage>
 							</configOptions>

@@ -13,7 +13,9 @@
 						"address": "noreply.status@something.com"
 					},
 					"attachments": [],
-					"headers": {}
+					"headers": {},
+					"recipients": [],
+					"cc": []
 				}
 			}
 		]
